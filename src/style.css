@@ -22,13 +22,13 @@ nav,.right,#tabs,.intro,.titleline,.tools,.chartbar,.chartbar>div,.track,.contro
 nav{height:71px;gap:45px}
 .brand{font-size:22px;font-weight:730;letter-spacing:-1.1px;gap:10px}
 .right{margin-left:auto;gap:22px}
-#tabs{align-self:stretch;gap:27px}
+#tabs{align-items:stretch;align-self:stretch;gap:27px}
 #tabs button{font-size:14px;font-weight:540;position:relative;color:#667383}
 #tabs button[aria-pressed=true],#tabs button:hover{color:#132436}
 #tabs button[aria-pressed=true]:after{position:absolute;content:'';bottom:-1px;left:0;right:0;height:3px;background:var(--accent);border-radius:3px}
 #tabs button[aria-pressed=true] svg{color:#ec692d}
 .quiet,.git,.subtle{font-size:13.5px;color:var(--mid);font-weight:530}
-.git svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.git svg{width:20px;height:20px;stroke-width:1.9}
 .git:hover{color:var(--ink)}
 .solid,.play,.line,.square,.preset{font-size:14px;line-height:1.25;min-height:40px;border-radius:9px;padding:10px 15px;font-weight:590}
 .solid{color:#fff;background:#142534}
@@ -56,11 +56,11 @@ h1{font-size:clamp(26px,2.45vw,34px);line-height:1.2;font-weight:650;letter-spac
 .target svg{width:15px;height:15px}
 #number{font-size:clamp(42px,4.6vw,66px);line-height:1.1;letter-spacing:-.055em;font-weight:570;margin:10px 0 13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #number.dense{font-size:clamp(27px,3vw,44px)}
-#statusline{gap:10px;font-size:13px;color:#cbd9e4;flex-wrap:wrap}
+#statusline{gap:10px;font-size:13px;color:#e3edf3;flex-wrap:wrap;text-shadow:0 1px 4px #1524319c}
 #verdict{display:flex;gap:6px;align-items:center;border-radius:6px;padding:4px 9px;background:#183e3b;color:#84efca;font-size:13px;font-weight:560}
 #verdict:before{display:block;content:'';background:currentColor;border-radius:50%;width:6px;height:6px}
 .loss #verdict{color:#ffaf91;background:#492e2c}
-.hills{position:absolute;z-index:-1;bottom:-1px;left:0;width:112%;height:auto;pointer-events:none;user-select:none}
+.hills{position:absolute;z-index:-1;bottom:0;left:0;width:112%;height:auto;pointer-events:none;user-select:none}
 .gridland{position:absolute;inset:auto 0 0;height:38%;z-index:-1;background-image:radial-gradient(#587587 1px,transparent 1px);background-size:14px 14px;mask-image:linear-gradient(transparent,black)}
 .analytics{padding:31px 28px 21px 16px;display:flex;flex-direction:column;min-width:0}
 .chartbar{font-size:13px;color:#abc0ce;gap:6px;margin:0 4px 4px 8px}
@@ -140,6 +140,7 @@ dialog p,.desc{font-size:14px;color:var(--mid);margin-bottom:14px;line-height:1.
 #diff p{margin:22px 0}
 .diffrow{display:grid;grid-template-columns:1.1fr 1fr 24px 1fr;gap:14px;align-items:center;padding:18px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .diffrow span{display:grid;gap:3px;font-weight:580}
+.diffrow svg{width:18px;height:18px;color:var(--muted)}
 .diffrow code{font:13px var(--mono)}
 .diffrow code:last-child{color:#b44119}
 .diffrow:last-child{border:none}
@@ -208,3 +209,16 @@ dialog p,.desc{font-size:14px;color:var(--mid);margin-bottom:14px;line-height:1.
 @media(max-width:465px){.download{display:none}.tools .play{gap:5px;padding:8px 9px}.sample{font-size:10px;padding:3px 4px}.titleline{gap:5px}h1{font-size:22px}.compareResults b{font-size:14px}.breakHead{flex-wrap:wrap}}
 @media(max-width:370px){.sample{display:none}#number{font-size:31px}.controls{padding:12px}.reading{height:137px}.target{font-size:13px}.subtle{font-size:11px}.chartbar{flex-wrap:wrap}.compareResults{grid-template-columns:1fr}.settingValue{gap:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.compareResults>div,.compareResults b,.chartbar>span,#axis{min-width:0;overflow-wrap:anywhere}
+.nochange:before{content:"";display:inline-block;width:21px;border-top:2px dashed #ffc574;vertical-align:middle;margin-right:7px}
+#chartHelp{min-width:20px;min-height:20px}
+#narrator{border-color:#ffc190;border-left:4px solid #ff8045;color:#5f331a}
+@media(max-width:700px){
+ .reading{min-height:148px;height:auto}
+ .heading p{max-width:33em}
+ .intro .tools{flex-shrink:0}
+ .titleline{row-gap:6px}
+ .intro .line{font-size:12px;padding:8px}
+ .filters input,.filters select{font-size:16px}
+}

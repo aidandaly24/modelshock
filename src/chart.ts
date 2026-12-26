@@ -5,7 +5,7 @@ type Curve = {
   horizontal:(pct:number)=>string
   vertical:(value:number)=>string
   threshold:number|null
-  compare?:number
+  compare?:number[]
 }
 
 const green='#68eac4',orange='#ff9263'
@@ -16,14 +16,15 @@ export function plot({values,horizontal,vertical,threshold,compare}:Curve) {
   if(w<120||h<90||!values.length)return
   const mobile=w<490
   const left=mobile?54:76, end=w-(mobile?18:30), top=23, bottom=h-36
-  const lo=Math.min(...values,compare??values[0]),hi=Math.max(...values,compare??values[0])
+  const lo=Math.min(...values,...(compare??[])),hi=Math.max(...values,...(compare??[]))
   const size=hi-lo||Math.max(1,Math.abs(hi)*.2)
-  const min=lo-size*(lo===hi?.52:.08),max=hi+size*(lo===hi?.52:.08)
+  const min=lo-size*(lo===hi ? .52 : .08),max=hi+size*(lo===hi ? .52 : .08)
   const y=(value:number)=>bottom-(value-min)*(bottom-top)/(max-min)
   const x=(pct:number)=>left+(pct+20)*(end-left)/40
   const crossing=min<0&&max>0
   const zero=crossing?y(0):bottom
-  const line=values.map((n,i)=>(i?'L':'M')+x(i*40/(values.length-1))+' '+y(n)).join(' ')
+  const polyline=(points:number[])=>points.map((n,i)=>(i?'L':'M')+x(i*40/(points.length-1)-20)+' '+y(n)).join(' ')
+  const line=polyline(values)
   function path(d:string,color:string,width=1,dash=''){
     return '<path fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'" d="'+d+'"/>'
   }
@@ -52,8 +53,9 @@ export function plot({values,horizontal,vertical,threshold,compare}:Curve) {
   }
   const area=line+' L'+end+' '+zero+' H'+left+' Z'
   svg+='<path d="'+area+'" clip-path="url(#gain)" fill="url(#pos)"/><path d="'+area+'" clip-path="url(#loss)" fill="url(#neg)"/>'
-  if(compare!==undefined)svg+=path('M'+left+' '+y(compare)+'H'+end,'#ffc574',2.5,'7 5')
-  svg+=path(line,'url(#tone)',3.2)
+  svg+='<g id="curve">'+path(line,'url(#tone)',3.2)+'</g>'
+  if(compare)svg+=path(polyline(compare),'#ffc574',2.5,'7 5')+
+    '<g id="peerPoint"><path id="spread" stroke="#ffc574" stroke-width="2"/><circle id="otherDot" r="5" stroke="#fff" stroke-width="2" fill="#ffc574"/></g>'
   if(threshold!==null){
     const px=x(threshold),align=px<left+76?'start':'end'
     svg+='<circle cx="'+px+'" cy="'+zero+'" r="4" fill="#112231" stroke="#e1e7ea" stroke-width="2"/>'
@@ -62,8 +64,15 @@ export function plot({values,horizontal,vertical,threshold,compare}:Curve) {
   svg+='<g id="point"><path id="guideLine" stroke="#cbd6de" stroke-dasharray="3 4"/><circle id="halo" r="11" opacity=".2"/><circle id="dot" r="5.8" stroke="white" stroke-width="2.4"/></g></svg>'
   root.innerHTML=svg
   root.dataset.l=String(left); root.dataset.r=String(end)
-  return (pct:number,n:number)=>{
+  return (pct:number,n:number,other?:number)=>{
     const px=x(pct),py=y(n)
+    if(compare&&other!==undefined){
+      const otherY=y(other)
+      el('peerPoint').setAttribute('opacity',Math.abs(otherY-py)<5?'0':'1')
+      el('otherDot').setAttribute('cx',String(px))
+      el('otherDot').setAttribute('cy',String(otherY))
+      el('spread').setAttribute('d','M'+px+' '+py+'V'+otherY)
+    }
     el('guideLine').setAttribute('d','M'+px+' '+(top-3)+'V'+bottom)
     for(const id of ['halo','dot']){
       el(id).setAttribute('cx',String(px));el(id).setAttribute('cy',String(py))

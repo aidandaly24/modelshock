@@ -2,6 +2,7 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import type {Workbook, Cell} from './types.ts'
+import {replay,verifiedBase} from './replay.ts'
 import {createEngine} from './engine.ts'
 import {parseWorkbook, compareWorkbooks} from './workbook.ts'
 import {solar, solarIds as ids} from './solar.ts'
@@ -15,17 +16,19 @@ let book=primary, peer:Workbook|null=alternate, eng=createEngine(book)
 let out:string=ids.output, driver:string=ids.input
 let comparing=false, delta=0, start=65, baseline=0, root:number|null=null
 let curve:number[]=[], peers:ReturnType<typeof compareWorkbooks>=[]
-let pending:'primary'|'secondary'='primary', release:undefined|((pct:number,n:number)=>void)
+let pending:'primary'|'secondary'='primary', release:undefined|((pct:number,n:number,other?:number)=>void)
 let demoStep=-1, timer=0, showCount=24, bad='', link:string[]=[], saved=false
 const isDemo=()=>book===primary||book===alternate
 const simple=()=>isDemo()&&out===ids.output
-const sideBySide=()=>comparing&&book===primary&&peer===alternate
+const samplePair=()=>comparing&&book===primary&&peer===alternate&&driver===ids.input&&out===ids.output
+let second:ReturnType<typeof replay>|undefined, pairError=''
+const sideBySide=()=>comparing&&!!second
 const get=(id:string,source=book):Cell|undefined => {
   const pos=id.lastIndexOf('!')
   return source.sheets.find(s=>s.name===id.slice(0,pos))?.cells[id.slice(pos+1)]
 }
 const fmt=(id:string,n:number,small=false)=>formatNumber(book,id,n,small).replace(/^-/,'−')
-const price=(d:number)=>start+Math.abs(start||1)*d/100
+const price=(d:number)=>start+Math.abs(start)*d/100
 const shock=(id:string,d:number)=>eng.value(id,{[driver]:price(d)})
 const money=(v:number)=>simple()?cash(v):fmt(out,v)
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
@@ -48,14 +51,6 @@ function autoInput(){
   const nearby=new Set(leaves)
   return choices(book,'input','','',250).find(id=>nearby.has(id)&&get(id)?.value!==0)??leaves[0]??choices(book,'input','','',1)[0]??''
 }
-function verify(engine:Engine,id:string,w:Workbook) {
-  const base=engine.value(id)
-  const cached=get(id,w)?.value
-  if(typeof cached==='number'&&Math.abs(cached-base)>Math.max(1e-7,1e-8*Math.abs(cached))){
-    throw Error('The saved result is '+short(cached)+' but recalculation gives '+short(base)+'. Recalculate this workbook in Excel before relying on a scenario.')
-  }
-  return base
-}
 function calculate(){
   curve=[];root=null;bad='';saved=false;link=[]
   try {
@@ -64,7 +59,8 @@ function calculate(){
     const src=get(driver)
     if(typeof src?.value!=='number'||src.formula!==undefined)throw Error('Choose a numeric input.')
     start=src.value
-    baseline=verify(eng,out,book)
+    if(start===0)throw Error('A percentage shock cannot change a zero input. Choose a nonzero assumption.')
+    baseline=verifiedBase(eng,out,book)
     saved=typeof get(out)?.value==='number'
     link=eng.path(driver,out)
     const t=performance.now()
@@ -91,8 +87,8 @@ function calculate(){
 }
 function header(){
   const title=comparing?'Compare workbooks':isDemo()?'Sunridge Solar':book.name.replace(/\.xlsx$/i,'')
-  const txt=comparing?'Check formulas and saved values at matching cell addresses.':isDemo()?
-    '50 MW solar farm · First operating year':book.sheets.length+' worksheets · '+Object.values(book.sheets).reduce((n,s)=>n+Object.values(s.cells).filter(c=>c.formula!==undefined).length,0).toLocaleString()+' formula cells'
+  const txt=samplePair()?'A formula became a fixed $65 in Operations!B5. Try a 10% price cut.':comparing?'Compare matching cells and test the same assumption in both files.':isDemo()?
+    'Can this 50 MW solar farm cover its debt if power prices fall?':book.sheets.length+' worksheets · '+Object.values(book.sheets).reduce((n,s)=>n+Object.values(s.cells).filter(c=>c.formula!==undefined).length,0).toLocaleString()+' formula cells'
   return '<div class="intro"><div class="heading"><div class="titleline"><h1>'+esc(title)+'</h1>'+
     (isDemo()?'<button class="sample" id="sample">'+(book===alternate?'Fixed price':'Example')+icon('chevron-down')+'</button>':'')+
     '</div><p>'+txt+'</p></div><div class="tools">'+
@@ -107,9 +103,9 @@ function hero(){
     '<button id="chooseOut" class="target" aria-label="Choose output">'+esc(target)+icon('chevron-down')+'</button>'+
     '<div id="number"></div><div id="statusline"><span id="verdict"></span><span id="change"></span></div>'+
     (isDemo()?'<img src="/solar.svg" alt="" draggable="false" class="hills">':'<div class="gridland"></div>')+
-    '</section><div class="analytics"><div class="chartbar"><div><strong>'+(sideBySide()?'Linked vs. fixed price':'Sensitivity curve')+'</strong>'+
+    '</section><div class="analytics"><div class="chartbar"><div><strong>'+(samplePair()?'Linked vs. fixed price':sideBySide()?'Both versions':'Sensitivity curve')+'</strong>'+
     '<button id="chartHelp" aria-label="About this chart">'+icon('info')+'</button></div>'+
-    (sideBySide()?'<span class="nochange">Fixed at $65</span>':
+    (sideBySide()?'<span class="nochange">'+(samplePair()?'Fixed at $65':'Second file')+'</span>':
     '<span>'+ (root!==null?'Break-even <b>'+esc(threshold)+'</b>':!link.length?'No formula path':esc(driver))+'</span>')+
     '</div><div id="plot" aria-label="Drag across the chart to change the assumption"></div>'+
     '<div id="axis">'+esc(label(book,driver))+(driver===ids.input&&isDemo()?' ($/MWh)':'')+'</div></div></div>'+
@@ -137,7 +133,12 @@ function draw(){
   release=undefined
   for(const n of ['stress','compare'])btn(n).setAttribute('aria-pressed',String(n==='compare'?comparing:!comparing))
   el('return').hidden=book===primary
-  if(!comparing||sideBySide())calculate()
+  second=undefined;pairError=''
+  if(!comparing||peer)calculate()
+  if(comparing&&peer&&!bad){
+    try{second=replay(peer,driver,out,price)}
+    catch(e){pairError=message(e)}
+  }
   if(comparing)peers=peer?compareWorkbooks(book,peer):[]
   let html=header()+'<div id="narrator" aria-live="polite" hidden></div>'
   if(book.warnings.length)html+='<button id="warnings" class="warn">'+icon('circle-alert')+esc(book.warnings[0])+' · Details</button>'
@@ -151,7 +152,11 @@ function draw(){
       if(!comparing)html+=breakdown()
     }
   }
-  if(comparing)html+=comparison()
+  if(comparing){
+    if(peer&&!sideBySide())html+='<div class="warn">Only saved cells can be compared. '+esc(bad||pairError)+' Choose the cells in Stress test to try another pair.</div>'
+    if(second&&!second.saved)html+='<div class="warn">The second file has no saved numeric result to check against.</div>'
+    html+=comparison()
+  }
   el('workspace').innerHTML=html;icons()
   bind()
   if(el('plot')){
@@ -163,7 +168,7 @@ function draw(){
 function redrawPlot(){
   if(!el('plot')||!curve.length)return
   release=plot({values:curve,horizontal:i=>fmt(driver,price(i),true).replace(/\.00$/,''),
-    vertical:v=>fmt(out,v,true).replace(/\.00$/,''),threshold:root,compare:sideBySide()?baseline:undefined})
+    vertical:v=>fmt(out,v,true).replace(/\.00$/,''),threshold:root,compare:second?.curve})
 }
 function update(d:number){
   delta=Math.round(Math.max(-20,Math.min(20,d))*10)/10
@@ -184,9 +189,11 @@ function update(d:number){
     el('statusline').className=loss?'loss':''
     put('verdict',simple()?(loss?'Shortfall':'Surplus'):value===baseline?'Base':value>baseline?'Higher':'Lower')
     put('change',diff===0?(delta?'Unchanged':'Base case'):(diff>0?'+':'')+money(diff)+' vs base')
-    release?.(delta,value)
-    if(sideBySide()){
-      put('linked',cash(value));put('gap',cash(Math.abs(value-baseline)));put('flat',cash(baseline))
+    const other=second?.value(delta)
+    release?.(delta,value,other)
+    if(comparing&&other!==undefined){
+      put('linked',money(value));put('gap',money(Math.abs(value-other)));put('flat',money(other))
+      el('flat').className=other<0?'negative':''
       el('linked').className=loss?'negative':''
     }
     if(el('explain')){
@@ -204,7 +211,7 @@ function update(d:number){
     }
   }catch(e){
     put('mathError',message(e));el('mathError').hidden=false;put('number','—');put('change','');put('verdict','Unavailable')
-    for(const n of el('workspace').querySelectorAll('.breakdown b, #explain'))n.textContent='—'
+    for(const n of el('workspace').querySelectorAll('.breakdown b, #explain, #linked, #gap, #flat'))n.textContent='—'
   }
 }
 function fmtCell(cell?:Cell){
@@ -214,11 +221,15 @@ function fmtCell(cell?:Cell){
 function exportTest(id:string){
   const text:string[]=['ModelShock · '+book.name]
   if(comparing){
-    if(!peer)return
+    if(!peer){notify('Choose a second workbook to copy a comparison.');return}
     text.push('Compared with '+peer.name,peers.length+' changed cells',...peers.slice(0,200).map(p=>p.sheet+'!'+p.address+' · '+p.kind+' · '+fmtCell(p.before)+' → '+fmtCell(p.after)))
   }
   if(el('slider')&&el('mathError').hidden){
     text.push(label(book,driver)+' ('+driver+') '+fmt(driver,start)+' → '+fmt(driver,price(delta)),label(book,out)+' ('+out+') '+money(baseline)+' → '+money(shock(out,delta)),saved?'Selected output matches the saved base result.':'Base result unverified.',link.length?link.join(' → '):'No path.')
+  }
+  if(second&&el('mathError')?.hidden){
+    const first=shock(out,delta),other=second.value(delta)
+    text.push('Second file at '+fmt(driver,price(delta))+' · '+money(other),'Difference · '+money(Math.abs(first-other)),second.saved?'Second output matches its saved base.':'Second base result unverified.')
   }
   navigator.clipboard?.writeText(text.join('\n')).then(()=>{
     const n=el(id);if(!n)return
@@ -242,7 +253,7 @@ function choose(kind:'input'|'output'){
       return '<button class="option" data-index="'+i+'"><span><strong>'+esc(label(book,id))+'</strong><small>'+esc(id)+(kind==='input'&&upstream.has(id)?' · Linked':'')+'</small></span><code>'+esc(typeof c.value==='number'?fmt(id,c.value):c.error??'—')+'</code></button>'
     }).join('')+(list.length===100?'<p>Showing 100 matches. Refine your search.</p>':list.length?'':'<p>No matching cells.</p>')
     el('options').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>b.onclick=()=>{
-      comparing=false;delta=0
+      delta=0
       if(kind==='output'){out=list[i];driver=autoInput()}else driver=list[i]
       panel.close();draw()
     })
@@ -263,12 +274,16 @@ function inspect(id?:string){
   modal(id?'Cell details':'Formula trace','<p class="desc">'+(id?'Selected cell and its direct references.':link.length?'One route from your assumption to the result. Values reflect your current scenario.':'These cells are disconnected. The selected input does not feed this result.')+'</p><div class="trace">'+html+'</div>'+(trace.length>80?'<p>Showing the first 80 references.</p>':''))
 }
 function comparison(){
-  const banner=sideBySide()?'<div class="compareResults"><div><small>Linked formula</small><b id="linked"></b></div><div><small>Fixed price</small><b id="flat"></b></div><div><small>Difference</small><b id="gap"></b></div></div>':''
+  const banner=sideBySide()?'<div class="compareResults"><div><small>'+(samplePair()?'Linked formula':'First file')+'</small><b id="linked"></b></div><div><small>'+(samplePair()?'Fixed price':'Second file')+'</small><b id="flat"></b></div><div><small>Difference</small><b id="gap"></b></div></div>':''
+  const note=!second?'':samplePair()?'Both files start at $293,753. The second one ignores price changes because its reference to Inputs!B5 is gone.':
+    'Both files use the same test value for '+driver+'. The solid line shows the first file. The dashed line shows the second.'+
+    (start===second.start?'':' Their original inputs differ. The slider starts at the first file’s value.')+
+    (second.path.length?'':' No formula path connects '+driver+' to '+out+' in the second file.')
   return banner+'<div class="cmpfiles"><button id="pickA" class="line">'+icon('file-spreadsheet')+esc(book.name)+icon('chevron-down')+'</button>'+
   icon('columns-2')+'<button class="line" id="pickB">'+icon('file-spreadsheet')+esc(peer?.name??'Choose second file')+icon('chevron-down')+'</button></div>'+
   (peer?'<div class="breakHead"><h2>'+peers.length.toLocaleString()+' changed cell'+(peers.length===1?'':'s')+'</h2>'+
-  (sideBySide()?'<a class="subtle" download href="/solar-frozen.xlsx">'+icon('download')+'Fixed copy</a>':'')+'</div>'+
-  (sideBySide()?'<p class="diffwhy">Both models start at $293,753. In the second one, a fixed $65 replaces a reference to the power price. Move the slider to see what that hides.</p>':'')+
+  (samplePair()?'<a class="subtle" download href="/solar-frozen.xlsx">'+icon('download')+'Fixed copy</a>':'')+'</div>'+
+  (note?'<p class="diffwhy">'+esc(note)+'</p>':'')+
   (peer.warnings.length?'<div class="warn">'+esc(peer.warnings.slice(0,2).join(' · '))+'</div>':'')+
   '<div id="diff"></div><p class="desc">Saved values and formula text, matched by sheet name and address. Moving a row can show multiple differences. Formatting is ignored.</p>':
   '<div class="empty"><h2>Choose a second .xlsx file</h2><p>Compare two versions without uploading either file to a server.</p></div>')
@@ -277,7 +292,7 @@ function renderDiff(){
   if(!el('diff'))return
   el('diff').innerHTML=peers.slice(0,showCount).map(p=>{
     const value=(c?:Cell)=>esc(p.kind==='result'?String(c?.value??'—'):fmtCell(c))
-    return '<div class="diffrow"><span>'+esc(p.sheet+'!'+p.address)+'<small>'+esc(p.kind)+'</small></span><code>'+value(p.before)+'</code>'+icon('arrow-right')+'<code>'+value(p.after)+'</code></div>'
+    return '<div class="diffrow"><span>'+esc(p.sheet+'!'+p.address)+'<small>'+esc(p.kind==='formula'&&p.before?.formula!==undefined&&p.after?.formula===undefined?'Formula replaced by value':p.kind)+'</small></span><code>'+value(p.before)+'</code>'+icon('arrow-right')+'<code>'+value(p.after)+'</code></div>'
   }).join('')+(peers.length>showCount?'<button id="more" class="line">Show more</button>':peers.length?'':'<p>All compared cells match.</p>')
   if(el('more'))click('more',()=>{showCount+=50;renderDiff()})
 }
@@ -295,8 +310,8 @@ function demo(){
   const steps=[
     'At $65 per MWh, this solar farm has $293,753 left after paying its debt.',
     'Lower the power price by 10%. Cash now falls $69,239 short.',
-    'A second model started at exactly the same number. Why is it still showing a surplus?',
-    'Look at Operations!B5. A pasted price of $65 breaks the link to the assumption.'
+    'Same starting cash. Same price cut. The second file still shows a $293,753 surplus.',
+    'Operations!B5 used to read the price from Inputs!B5. Someone pasted $65 over that formula.'
   ]
   function next(){
     if(demoStep===steps.length){stopDemo();return}
@@ -319,7 +334,7 @@ function demo(){
 }
 function setTab(c:boolean){
   stopDemo();comparing=c;showCount=24
-  if(sideBySide()){driver=ids.input;out=ids.output}
+  if(comparing&&book===primary&&peer===alternate){driver=ids.input;out=ids.output}
   draw()
 }
 function bind(){
