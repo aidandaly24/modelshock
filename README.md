@@ -59,3 +59,5 @@ node tests/import.mjs
 ```
 
 Browser checks include generating and reopening the sample files, replaying their scenarios, testing the guided walkthrough, checking chart geometry and rejecting unexpected network requests.
+
+The build bundles [third-party notices](https://modelshock.vercel.app/third-party.txt) for the browser code and fonts.

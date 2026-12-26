@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run samples && vite",
-    "samples": "tsx scripts/examples.ts",
+    "samples": "tsx scripts/examples.ts && node scripts/notices.mjs",
     "build": "npm run samples && tsc --noEmit && vite build",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",

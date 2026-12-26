@@ -243,3 +243,5 @@ dialog p,.desc{font-size:14px;color:var(--mid);margin-bottom:14px;line-height:1.
 .impact.captions,.impact.captions span{font-size:12px;color:var(--mid);padding-bottom:3px}
 .rankNote{margin:15px 0 0;font-size:12px}
 @media(max-width:700px){.actions{gap:14px}.breakHead{flex-wrap:wrap}.impact,.impact>span:nth-last-child(-n+2){font-size:12px}.impact{gap:6px}.impact small{font-size:10px}}
+
+footer a.notices{display:inline-flex;margin-left:0}
