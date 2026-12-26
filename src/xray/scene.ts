@@ -95,6 +95,7 @@ function plate(g:Ink,tex:HTMLCanvasElement,b:Basis,tint:string,signal:number){
   pane(g,0,25,352,268,8,back,'#4e6b7c',1)
   g.shadowBlur=0;g.shadowOffsetY=0
   for(let j=20;j>0;j-=4) pane(g,0,j,352,268,8,back,j===12?tint+'83':'#416078',.8)
+  g.imageSmoothingQuality='high'
   g.drawImage(tex,0,0,352,268)
   g.strokeStyle='#b4ecfe70';g.lineWidth=1;g.beginPath();g.moveTo(0,8);g.lineTo(0,261);g.quadraticCurveTo(0,268,8,268);g.lineTo(340,268);g.stroke()
   if(signal>0&&signal<1){
@@ -110,8 +111,8 @@ function arc(a:P,b:P,u:number,lift:number,bend:number){
   return {x:a.x+(b.x-a.x)*u+q*bend,y:a.y+(b.y-a.y)*u-q*lift}
 }
 function stream(g:Ink,a:P,b:P,time:number,active:string,cut:boolean,small:boolean,weight:number){
-  const lift=small?38:99, bend=small&&b.y>a.y+40?-46:0
-  const edge=cut?.67:1
+  const lift=small?38:86, bend=small&&b.y>a.y+40?65:0
+  const edge=cut ? .67 : 1
   const at=(u:number)=>arc(a,b,u,lift,bend)
   function thread(offset:number,width:number,color:string,from:number,to:number){
     g.beginPath()
@@ -171,7 +172,7 @@ export function scene(canvas:HTMLCanvasElement){
     if(canvas.width!==Math.round(cw*dpr)||canvas.height!==Math.round(ch*dpr)){
       canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr)
     }
-    const small=cw<670
+    const small=window.innerWidth<700
     const W=small?400:1360,H=small?376:425
     const scale=Math.min(canvas.width/W,canvas.height/H)
     g.setTransform(1,0,0,1,0,0)
@@ -210,6 +211,7 @@ export function scene(canvas:HTMLCanvasElement){
     for(let i=0;i<2;i++){
       const from=pins[i],to=pins[i+1]
       const anchor=i===1?project(plates[1],226,170):from
+      const finish=i===1?project(plates[2],226,86):to
       if(i===1){
         const p=project(plates[1],226,128)
         for(const q of [p,anchor]){
@@ -217,8 +219,10 @@ export function scene(canvas:HTMLCanvasElement){
           orb(g,q.x,q.y,small?1.85:3,col);glow(g,q.x,q.y,14,col,.36)
         }
         line(g,from,anchor,cut?steel:mint,1.4)
+        line(g,finish,to,cut?steel:mint,1.4)
+        orb(g,project(plates[2],226,149).x,project(plates[2],226,149).y,small?2:3,cut?steel:mint)
       }
-      stream(g,anchor,to,t+i*.74,cut&&i===1?steel:mint,cut&&i===0,small,visible*(cut&&i===1?.44:1))
+      stream(g,anchor,finish,t+i*.74,cut&&i===1?steel:mint,cut&&i===0,small,visible*(cut&&i===1?.44:1))
     }
     const labels=['Power price','Price used','Cash after loan']
     const nums=[rate(s.power),rate(s.used),dollars(s.cash)]
@@ -226,7 +230,7 @@ export function scene(canvas:HTMLCanvasElement){
     g.save();g.globalAlpha=visible
     for(let i=0;i<3;i++){
       const pin=pins[i],x=centers[i][0],y=small?(i===2?211:18):32
-      const color=colors[i]
+      const color=i===2&&s.cash<0?rust:colors[i]
       const label=inspecting&&i===1
       const end=y+(small?30:52)
       g.setLineDash([3,4])
