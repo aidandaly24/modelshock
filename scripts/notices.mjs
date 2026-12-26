@@ -1,4 +1,4 @@
-import {readFile,writeFile,readdir} from 'node:fs/promises'
+import {copyFile,readFile,writeFile,readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 
 // Keep the actual license texts from the installed browser packages with the
@@ -14,3 +14,4 @@ for(const name of Object.keys(dependencies)){
   for(const file of files)sections.push((await readFile(join(dir,file),'utf8')).trim())
 }
 await writeFile('public/third-party.txt',sections.join('\n\n')+'\n')
+await copyFile('LICENSE','public/license.txt')
