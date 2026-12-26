@@ -4,7 +4,7 @@
 
 Open an Excel workbook in your browser. Pick a result, test an assumption and trace the formulas between them. Open a second version to see whether the same change reaches both results.
 
-[Try ModelShock](https://modelshock.vercel.app/) · [Play the 16-second demo](https://modelshock.vercel.app/?example=demo) · [See the two versions](https://modelshock.vercel.app/?example=compare)
+[Try ModelShock](https://modelshock.vercel.app/) · [Watch the workbook X-ray](https://modelshock.vercel.app/?example=xray&play=1) · [See the two versions](https://modelshock.vercel.app/?example=compare)
 
 [![ModelShock showing first-year solar project cash, the price sensitivity curve and debt payments](docs/preview.png)](https://modelshock.vercel.app/)
 
@@ -18,6 +18,10 @@ Sunridge Solar is a fictional 50 MW solar farm. Both workbooks show the same cas
 | 10% cut to $58.50/MWh | −$69,239 | $293,753 |
 
 Check it yourself by changing `Inputs!B5` to `58.50` in each file. See `Cash Flow!B10` for the result. The gap before rounding is $362,992.50. This deliberately constructed example illustrates a review question. A fixed price can also be intentional.
+
+The [interactive X-ray](https://modelshock.vercel.app/?example=xray) illustrates the path through three worksheets in this example. Select either balance to switch files. Restoring the single changed formula recalculates an in-memory copy. The animation is specific to Sunridge Solar. Use the main workspace for your own workbooks.
+
+[![A fixed price breaks the formula path between the Inputs and Operations sheets.](docs/xray.jpg)](https://modelshock.vercel.app/?example=xray&step=2)
 
 ## Review a workbook
 

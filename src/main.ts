@@ -381,6 +381,7 @@ function bind(){
     '<p class="desc">A 50 MW solar project in its first operating year. Both files have identical starting results.</p>'+
     '<button class="option" id="normal"><span><strong>Sunridge Solar</strong><small>Live formula · solar.xlsx</small></span>'+icon('link-2')+'</button>'+
     '<button class="option" id="frozen"><span><strong>Sunridge Solar · Fixed price</strong><small>One disconnected input · solar-frozen.xlsx</small></span>'+icon('link-2-off')+'</button>'+
+    '<a class="option" href="/?example=xray" target="_blank" rel="noreferrer">Trace the broken formula in X-ray'+icon('network')+'</a>'+
     '<button class="option" id="both">Compare both examples'+icon('columns-2')+'</button>')
     click('normal',()=>applyBook(primary));click('frozen',()=>applyBook(alternate));click('both',()=>{applyBook(primary);setTab(true)})
   })
