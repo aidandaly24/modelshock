@@ -76,7 +76,7 @@ function calculate(){
 }
 function header(){
   const title=comparing?'Compare workbooks':isDemo()?'Sunridge Solar':book.name.replace(/\.xlsx$/i,'')
-  const txt=samplePair()?'A formula became a fixed $65 in Operations!B5. Try a 10% price cut.':comparing?'Compare matching cells and test the same assumption in both files.':isDemo()?
+  const txt=samplePair()?'Both files start at $293,753. Only one responds to the power price.':comparing?'Compare matching cells and test the same assumption in both files.':isDemo()?
     'Can this 50 MW solar farm cover its debt if power prices fall?':book.sheets.length+' worksheets · '+Object.values(book.sheets).reduce((n,s)=>n+Object.values(s.cells).filter(c=>c.formula!==undefined).length,0).toLocaleString()+' formula cells'
   return '<div class="intro"><div class="heading"><div class="titleline"><h1>'+esc(title)+'</h1>'+
     (isDemo()?'<button class="sample" id="sample">'+(book===alternate?'Fixed price':'Example')+icon('chevron-down')+'</button>':'')+
@@ -320,7 +320,7 @@ function comparison(){
   return banner+'<div class="cmpfiles"><button id="pickA" class="line">'+icon('file-spreadsheet')+esc(book.name)+icon('chevron-down')+'</button>'+
   icon('columns-2')+'<button class="line" id="pickB">'+icon('file-spreadsheet')+esc(peer?.name??'Choose second file')+icon('chevron-down')+'</button></div>'+
   (peer?'<div class="breakHead"><h2>'+peers.length.toLocaleString()+' changed cell'+(peers.length===1?'':'s')+'</h2>'+
-  (samplePair()?'<a class="subtle" download href="/solar-frozen.xlsx">'+icon('download')+'Fixed copy</a>':'')+'</div>'+
+  (book===primary?'<div class="tools"><button class="subtle" id="copy">'+icon('copy')+'Copy results</button>'+(peer===alternate?'<a class="subtle" download href="/solar-frozen.xlsx">'+icon('download')+'Fixed copy</a>':'')+'</div>':'')+'</div>'+
   (note?'<p class="diffwhy">'+esc(note)+'</p>':'')+
   (peer.warnings.length?'<div class="warn">'+esc(peer.warnings.slice(0,2).join(' · '))+'</div>':'')+
   '<div id="diff"></div><p class="desc">Saved values and formula text, matched by sheet name and address. Moving a row can show multiple differences. Formatting is ignored.</p>':

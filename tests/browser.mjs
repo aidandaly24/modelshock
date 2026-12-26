@@ -17,12 +17,6 @@ try {
   await page.goto(origin)
   await page.locator('#number').waitFor()
   await page.evaluate(()=>document.fonts.ready)
-  const dump=(tag,b)=>{console.log('::group::'+tag);for(const line of b.toString('base64').match(/.{1,4096}/g)) console.log(tag+' '+line);console.log('::endgroup::')}
-  dump('PNG_DATA',await page.screenshot({type:'png',fullPage:true}))
-  await page.setViewportSize({width:390,height:844})
-  await page.waitForTimeout(200)
-  dump('MOBILE_DATA',await page.screenshot({type:'jpeg',quality:85,fullPage:true}))
-  await page.setViewportSize({width:1440,height:972})
   assert.equal(await txt('#number'),'$293,753')
   for(const width of [320,375,390,768,1024,1440]){
     await page.setViewportSize({width,height:972})
@@ -49,38 +43,15 @@ try {
   assert.match(await txt('#panel'),/Operations!B5/)
   await click('#dismiss')
   await click('#compare')
-  dump('SHOT_DATA',await page.screenshot({type:'jpeg',quality:88,fullPage:true}))
-  await page.setViewportSize({width:1200,height:800})
-  const cardCSS=await page.addStyleTag({content:`
-    html,body,header,#workspace,main{background:#101f2c!important;color:white!important}
-    header{border:none}nav,main{width:1200px;max-width:none;padding:0}
-    nav{height:98px;padding-left:40px}.brand{font-size:28px}.brand img{width:42px;height:42px}
-    #tabs,nav .right,.titleline .sample,.tools,.controls,.intro .tools,.compareResults,.cmpfiles,.breakHead,#diff,.desc,.diffwhy,footer,.target svg,#chartHelp{display:none}
-    .heading h1{font-size:61px;letter-spacing:-2.75px;line-height:1.16}
-    .heading p{font-size:24px;margin-top:11px;color:#c8d8e2}
-    .intro{padding:10px 44px 24px;height:178px;align-items:flex-start}
-    .board{box-shadow:none;border-radius:0}
-    .dark{height:354px}
-    .reading{padding-left:44px}
-    .analytics{padding-right:41px}
-    .target,.chartbar strong{font-size:20px}
-    #statusline,#verdict,.chartbar{font-size:16px}
-    #number{font-size:64px}
-    #plot{font-size:14px}
-  `})
-  const oldHeading=await txt('h1'),oldP=await txt('.heading p')
-  await page.evaluate(()=>{document.querySelector('h1').textContent='Same price cut. '+document.querySelector('#gap').textContent+' apart.'
-    document.querySelector('.heading p').textContent='One Excel formula was replaced with a fixed price.'
-    window.dispatchEvent(new Event('resize'))})
-  dump('SOCIAL_DATA',await page.screenshot({type:'jpeg',quality:94,clip:{x:0,y:0,width:1200,height:630}}))
-  await cardCSS.evaluate(el=>el.remove())
-  await page.evaluate(([heading,p])=>{document.querySelector('h1').textContent=heading;document.querySelector('.heading p').textContent=p},[oldHeading,oldP])
-  await page.setViewportSize({width:1440,height:972})
   assert.equal(await txt('#flat'),'$293,753')
   assert.equal(await txt('#linked'),'−$69,239')
   assert.equal(await page.locator('.diffrow').count(),1)
   assert.match(await txt('.diffrow'),/Inputs!B5/)
   await click('#stress')
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'])
+  await click('#copy')
+  const evidence=await page.evaluate(()=>navigator.clipboard.readText())
+  assert.ok(evidence.includes('Operations!B5')&&evidence.includes('69,239')&&evidence.includes('59.74'))
   await click('#reset')
   await click('#rank')
   assert.match(await txt('#contents'),/Power price/)
@@ -93,6 +64,8 @@ try {
   assert.ok(await page.locator('#narrator').isHidden())
   const [download]=await Promise.all([page.waitForEvent('download'),click('a[href="/solar.xlsx"]')])
   assert.equal(download.suggestedFilename(),'solar.xlsx')
+  await page.context().setOffline(true)
+  const importedAt=requests.length
   await page.locator('#file').setInputFiles('public/solar.xlsx')
   await page.locator('#search').fill('Cash Flow!B10')
   await click('#options button')
@@ -112,6 +85,8 @@ try {
   assert.match(await txt('#gap'),/362,992.50/)
   await click('#reset')
   assert.equal(await txt('#flat'),await txt('#linked'))
+  assert.deepEqual(requests.slice(importedAt),[],'Import and comparison must work offline with zero requests')
+  await page.context().setOffline(false)
   await click('#return')
   await page.setViewportSize({width:390,height:844})
   await click('#play')
@@ -132,6 +107,10 @@ try {
   await page.locator('#narrator').waitFor()
   assert.match(await txt('#narrator'),/65 per MWh/)
   await click('#play')
+  await page.locator('#file').setInputFiles({name:'invalid.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('invalid workbook')})
+  await page.locator('#notice').waitFor()
+  assert.match(await txt('#notice'),/Could not open workbook/)
+  assert.equal(await txt('#number'),'$293,753')
   assert.deepEqual(errors,[])
   assert.deepEqual(requests.filter(([m,u])=>m!=='GET'||!u.startsWith(origin+'/')),[])
   console.log('Production UI, responsive layouts, trace, comparison, download and workbook imports passed.')

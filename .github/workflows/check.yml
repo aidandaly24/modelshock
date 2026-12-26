@@ -1,7 +1,9 @@
 name: ModelShock
 on:
   push:
-    branches: [main, build/modelshock]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
