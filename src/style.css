@@ -230,3 +230,16 @@ dialog p,.desc{font-size:14px;color:var(--mid);margin-bottom:14px;line-height:1.
 #target b{margin:0}.rootDelta{color:#8fdbca;letter-spacing:-.1px}
 @media(max-width:1020px){.rootDelta{display:none}}
 @media(max-width:700px){#target{font-size:11px;gap:3px}#target svg{width:12px}}
+
+#assumptions{margin:0 0 15px}
+.impact{display:grid;width:100%;grid-template-columns:1.3fr 1fr 1fr;gap:8px;padding:13px 0;border-top:1px solid var(--border);text-align:left;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.impact:not(.captions):hover{background:#f7f9fb}
+.impact>span:first-child{grid-column:1}
+.impact strong{font-weight:580}
+.impact small{display:block;color:var(--mid);font:11px var(--mono);margin-top:3px}
+.impact>span:nth-last-child(-n+2){text-align:right;grid-row:1;font-size:13px}
+.impact .bars{grid-row:2;grid-column:1/-1;background:#f1f4f6;border-radius:3px;overflow:hidden}
+.impact i{display:block;height:4px;background:#fe8246}
+.impact.captions,.impact.captions span{font-size:12px;color:var(--mid);padding-bottom:3px}
+.rankNote{margin:15px 0 0;font-size:12px}
+@media(max-width:700px){.actions{gap:14px}.breakHead{flex-wrap:wrap}.impact,.impact>span:nth-last-child(-n+2){font-size:12px}.impact{gap:6px}.impact small{font-size:10px}}

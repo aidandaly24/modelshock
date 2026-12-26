@@ -50,12 +50,42 @@ try {
   await click('#dismiss')
   await click('#compare')
   dump('SHOT_DATA',await page.screenshot({type:'jpeg',quality:88,fullPage:true}))
+  await page.setViewportSize({width:1200,height:800})
+  const cardCSS=await page.addStyleTag({content:`
+    html,body,header,#workspace,main{background:#101f2c!important;color:white!important}
+    header{border:none}nav,main{width:1200px;max-width:none;padding:0}
+    nav{height:98px;padding-left:40px}.brand{font-size:28px}.brand img{width:42px;height:42px}
+    #tabs,nav .right,.titleline .sample,.tools,.controls,.intro .tools,.compareResults,.cmpfiles,.breakHead,#diff,.desc,.diffwhy,footer,.target svg,#chartHelp{display:none}
+    .heading h1{font-size:61px;letter-spacing:-2.75px;line-height:1.16}
+    .heading p{font-size:24px;margin-top:11px;color:#c8d8e2}
+    .intro{padding:10px 44px 24px;height:178px;align-items:flex-start}
+    .board{box-shadow:none;border-radius:0}
+    .dark{height:354px}
+    .reading{padding-left:44px}
+    .analytics{padding-right:41px}
+    .target,.chartbar strong{font-size:20px}
+    #statusline,#verdict,.chartbar{font-size:16px}
+    #number{font-size:64px}
+    #plot{font-size:14px}
+  `})
+  const oldHeading=await txt('h1'),oldP=await txt('.heading p')
+  await page.evaluate(()=>{document.querySelector('h1').textContent='Same price cut. '+document.querySelector('#gap').textContent+' apart.'
+    document.querySelector('.heading p').textContent='One Excel formula was replaced with a fixed price.'
+    window.dispatchEvent(new Event('resize'))})
+  dump('SOCIAL_DATA',await page.screenshot({type:'jpeg',quality:94,clip:{x:0,y:0,width:1200,height:630}}))
+  await cardCSS.evaluate(el=>el.remove())
+  await page.evaluate(([heading,p])=>{document.querySelector('h1').textContent=heading;document.querySelector('.heading p').textContent=p},[oldHeading,oldP])
+  await page.setViewportSize({width:1440,height:972})
   assert.equal(await txt('#flat'),'$293,753')
   assert.equal(await txt('#linked'),'−$69,239')
   assert.equal(await page.locator('.diffrow').count(),1)
   assert.match(await txt('.diffrow'),/Inputs!B5/)
   await click('#stress')
   await click('#reset')
+  await click('#rank')
+  assert.match(await txt('#contents'),/Power price/)
+  await page.locator('[data-rank]').filter({hasText:'Power price'}).click()
+  assert.equal(await txt('#number'),'−$69,239')
   await click('#guide')
   await click('#try')
   assert.match(await txt('#narrator'),/65 per MWh/)

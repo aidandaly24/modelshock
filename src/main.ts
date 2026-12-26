@@ -2,6 +2,7 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import type {Workbook, Cell} from './types.ts'
+import {rankImpact} from './impact.ts'
 import {findThreshold} from './threshold.ts'
 import {replay,verifiedBase} from './replay.ts'
 import {createEngine} from './engine.ts'
@@ -110,7 +111,7 @@ function breakdown(){
   const cashView=simple()
   const sections=cashView?cashIds:link.length?link.slice(0,10):[driver,out]
   return '<div class="breakHead"><h2>'+(cashView?'Cash flow breakdown':'Formula path')+'</h2>'+
-    '<button id="trace" class="subtle">'+icon('network')+'Trace formulas</button></div>'+
+    '<div class="tools actions"><button id="rank" class="subtle">'+icon('sliders-horizontal')+'Rank drivers</button><button id="trace" class="subtle">'+icon('network')+'Trace formulas</button></div></div>'+
     '<div class="breakdown '+(cashView?'formula':'chain')+'">'+sections.map((id,i)=>{
       const title=cashView?['Revenue','Operating costs','Cash tax','Debt service','Cash after debt'][i]:label(book,id)
       return (i?'<span class="op">'+(cashView?i===4?'=':'−':'›')+'</span>':'')+
@@ -233,6 +234,26 @@ function exportTest(id:string){
   }).catch(()=>modal('Copy results','<pre>'+esc(text.join('\n'))+'</pre>'))
   if(!navigator.clipboard)modal('Copy results','<pre>'+esc(text.join('\n'))+'</pre>')
 }
+function rankDrivers(){
+  stopDemo()
+  const {rows,total}=rankImpact(eng,out)
+  const limit=rows[0]?.change||1
+  const diff=(v:number)=>(v>0?'+':'')+money(v)
+  const body=rows.map(({id,change,minus,plus},i)=>
+    '<button class="impact" data-rank="'+i+'"><span><strong>'+esc(label(book,id))+'</strong><small>'+esc(id)+'</small></span>'+
+    '<span class="bars"><i style="width:'+100*change/limit+'%"></i></span>'+
+    '<span class="'+(minus<0?'negative':'')+'">'+esc(diff(minus))+'</span><span class="'+(plus<0?'negative':'')+'">'+esc(diff(plus))+'</span></button>').join('')
+  modal('What moves this number?',
+    '<p>Change in <strong>'+esc(label(book,out))+'</strong> when each linked input moves on its own. Select a row to test the larger effect.</p>'+
+    '<div class="impact captions"><span>Assumption</span><span>−10%</span><span>+10%</span></div>'+body+
+    '<p class="rankNote">'+rows.length+' of '+total+' linked inputs tested in the first file. Zero inputs and failed calculations are skipped. The scan stops after 80 inputs or 350 ms. Check that a 10% change makes sense for the input.</p>')
+  el('contents').querySelectorAll<HTMLButtonElement>('[data-rank]').forEach((b,i)=>b.onclick=()=>{
+    const row=rows[i]
+    driver=row.id
+    delta=Math.abs(row.minus)>=Math.abs(row.plus)?-10:10
+    panel.close();draw()
+  })
+}
 function editTarget(){
   stopDemo()
   const explain=root!==null?'The estimated crossing for '+esc(label(book,driver))+' is '+esc(fmt(driver,price(root)))+' ('+pct(root)+').':'No crossing found within ±20% of the starting input.'
@@ -257,7 +278,9 @@ function choose(kind:'input'|'output'){
   stopDemo()
   modal(kind==='input'?'Choose assumption':'Choose output','<div class="filters"><input id="search" placeholder="Search labels or cells" aria-label="Search cells" autocomplete="off"><select id="sheet" aria-label="Worksheet"><option value="">All sheets</option>'+
   book.sheets.map(s=>'<option value="'+esc(s.name)+'">'+esc(s.name)+(s.hidden?' (hidden)':'')+'</option>').join('')+'</select></div>'+
-  '<p class="desc">'+(kind==='output'?'Pick a formula to recalculate.':'Pick a numeric input to change. Linked cells are marked.')+'</p><div id="options"></div>')
+  '<p class="desc">'+(kind==='output'?'Pick a formula to recalculate.':'Pick a numeric input to change. Linked cells are marked.')+'</p>'+
+    (kind==='input'&&!bad?'<button id="assumptions" class="subtle">'+icon('sliders-horizontal')+'Rank by impact</button>':'')+'<div id="options"></div>')
+  if(el('assumptions'))click('assumptions',rankDrivers)
   let upstream=new Set<string>()
   try{upstream=new Set(eng.inputs(out))}catch{}
   const render=()=>{
@@ -350,7 +373,6 @@ function demo(){
 }
 function setTab(c:boolean){
   stopDemo();comparing=c;showCount=24
-  if(comparing&&book===primary&&peer===alternate&&out!==ids.output){driver=ids.input;out=ids.output;goal=0}
   draw()
 }
 function bind(){
@@ -363,6 +385,7 @@ function bind(){
     click('normal',()=>applyBook(primary));click('frozen',()=>applyBook(alternate));click('both',()=>{applyBook(primary);setTab(true)})
   })
   on('warnings',()=>modal('Workbook notes',book.warnings.map(s=>'<p>'+esc(s)+'</p>').join('')))
+  on('rank',rankDrivers)
   on('trace',()=>inspect())
   on('play',demo)
   on('copy',()=>exportTest('copy'));on('export',()=>exportTest('export'))
@@ -402,7 +425,7 @@ click('open',()=>pickFile(comparing&&peer===null?'secondary':'primary'))
 click('stress',()=>setTab(false));click('compare',()=>setTab(true));click('return',()=>applyBook(primary))
 click('guide',()=>{stopDemo();modal('How ModelShock works',
   '<h3>1. Pick a number to test</h3><p>Sunridge Solar starts with $293,753 left after one year of debt payments. Click the output name to choose a different result.</p>'+
-  '<h3>2. Change an assumption</h3><p>Drag the slider or select −10% to cut the sale price for power. Each cell in the cash flow breakdown recalculates immediately. Select a cell to inspect its formula.</p>'+
+  '<h3>2. Change an assumption</h3><p>Drag the slider or select −10% to cut the sale price for power. Each cell in the cash flow breakdown recalculates immediately. Select a cell to inspect its formula. Rank drivers tests the linked inputs one at a time.</p>'+
   '<h3>3. Compare two copies</h3><p>The example files differ by one pasted value. Compare them to see why the same price cut produces different results.</p>'+
   '<h3>Bring your own workbook</h3><p>Open a supported .xlsx file, choose a formula, then select an input. Use Compare to inspect a second version. Files stay in memory until you leave or reload.</p><button class="solid" id="try">Play the example</button>')
   click('try',()=>{panel.close();applyBook(primary);demo()})
