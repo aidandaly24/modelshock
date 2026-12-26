@@ -21,5 +21,6 @@ jobs:
       - name: Check build tools
         run: |
           npm ls --depth=0
+          npm run samples
           npx tsc --noEmit
           node -e "for(const line of require('node:fs').readFileSync('package-lock.json').toString('base64').match(/.{1,4096}/g)) console.log('LOCK_DATA '+line)"
