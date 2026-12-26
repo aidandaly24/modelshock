@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter/latin.css'
+import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import type {Workbook, Cell} from './types.ts'
