@@ -17,10 +17,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Check build tools
-        run: |
-          npm ls --depth=0
-          npm run samples
-          npx tsc --noEmit
-          node -e "for(const line of require('node:fs').readFileSync('package-lock.json').toString('base64').match(/.{1,4096}/g)) console.log('LOCK_DATA '+line)"
+      - run: npm ci --no-fund --no-audit
+      - run: npm run samples
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/import.mjs
