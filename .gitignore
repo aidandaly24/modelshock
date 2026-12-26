@@ -7,3 +7,4 @@ public/*.xlsx
 .vercel/
 .DS_Store
 public/third-party.txt
+public/license.txt
