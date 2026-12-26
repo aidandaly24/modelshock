@@ -2,18 +2,20 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import type {Workbook, Cell} from './types.ts'
+import {findThreshold} from './threshold.ts'
 import {replay,verifiedBase} from './replay.ts'
 import {createEngine} from './engine.ts'
 import {parseWorkbook, compareWorkbooks} from './workbook.ts'
 import {solar, solarIds as ids} from './solar.ts'
 import {choices, label, formatNumber} from './selection.ts'
 import {plot} from './chart.ts'
-import {icon, icons, panel, modal, el, btn, input, put, click, esc, cash, pct, short} from './screen.ts'
+import {icon, icons, panel, modal, el, btn, input, put, click, esc, cash, pct} from './screen.ts'
 
 type Engine=ReturnType<typeof createEngine>
 const primary=solar(), alternate=solar(true)
 let book=primary, peer:Workbook|null=alternate, eng=createEngine(book)
 let out:string=ids.output, driver:string=ids.input
+let goal=0
 let comparing=false, delta=0, start=65, baseline=0, root:number|null=null
 let curve:number[]=[], peers:ReturnType<typeof compareWorkbooks>=[]
 let pending:'primary'|'secondary'='primary', release:undefined|((pct:number,n:number,other?:number)=>void)
@@ -39,7 +41,7 @@ function pickFile(which:'primary'|'secondary'){
 }
 function applyBook(w:Workbook){
   stopDemo(); panel.close();notify()
-  comparing=false;book=w;peer=w===primary?alternate:null;delta=0
+  comparing=false;goal=0;book=w;peer=w===primary?alternate:null;delta=0
   eng=createEngine(w)
   out=choices(book,'output','','',1)[0]??''
   driver=w===primary||w===alternate?ids.input:autoInput()
@@ -68,21 +70,7 @@ function calculate(){
       if(performance.now()-t>1100)throw Error('This range takes too long to recalculate. Try a simpler output.')
       curve.push(shock(out,i))
     }
-    if(Math.max(...curve)!==Math.min(...curve)){
-      for(let i=1;i<curve.length;i++){
-        if(curve[i]*curve[i-1]>0)continue
-        let a=i-21,b=a+1
-        if(curve[i-1]===0){root=a;break}
-        for(let j=0;j<24;j++){
-          const mid=(a+b)/2
-          if(shock(out,mid)*curve[i-1]>0)a=mid
-          else b=mid
-        }
-        const cross=(a+b)/2
-        if(Math.abs(shock(out,cross))<Math.max(1e-6,Math.abs(baseline)*1e-6))root=cross
-        break
-      }
-    }
+    root=findThreshold(curve,goal,d=>shock(out,d))
   } catch(e){bad=message(e);curve=[]}
 }
 function header(){
@@ -106,7 +94,7 @@ function hero(){
     '</section><div class="analytics"><div class="chartbar"><div><strong>'+(samplePair()?'Linked vs. fixed price':sideBySide()?'Both versions':'Sensitivity curve')+'</strong>'+
     '<button id="chartHelp" aria-label="About this chart">'+icon('info')+'</button></div>'+
     (sideBySide()?'<span class="nochange">'+(samplePair()?'Fixed at $65':'Second file')+'</span>':
-    '<span>'+ (root!==null?'Break-even <b>'+esc(threshold)+'</b>':!link.length?'No formula path':esc(driver))+'</span>')+
+    '<button id="target" aria-label="Set a target">'+(root!==null?(goal===0?'Break-even':esc(money(goal))+' at')+' <b>'+esc(threshold)+'</b><span class="rootDelta">'+pct(root)+'</span>':goal===0?'Set target':esc(money(goal))+' · No crossing')+icon('chevron-down')+'</button>')+
     '</div><div id="plot" aria-label="Drag across the chart to change the assumption"></div>'+
     '<div id="axis">'+esc(label(book,driver))+(driver===ids.input&&isDemo()?' ($/MWh)':'')+'</div></div></div>'+
     '<section class="controls"><div class="setting"><button id="chooseIn" aria-label="Choose assumption">'+esc(label(book,driver))+icon('chevron-down')+'</button>'+
@@ -148,6 +136,7 @@ function draw(){
     }else{
       html+=hero()
       if(!link.length)html+='<div class="warn">'+icon('link-2-off')+' No formula path from '+esc(driver)+' to '+esc(out)+'. Check for a fixed value or a disconnected input.</div>'
+      else if(new Set(curve).size===1)html+='<div class="warn">The cells are linked, but all 41 tested values give the same result. Check for caps, rounding or a conditional formula.</div>'
       if(!saved)html+='<div class="warn">No saved numeric result. This scenario uses an unverified calculation.</div>'
       if(!comparing)html+=breakdown()
     }
@@ -168,7 +157,7 @@ function draw(){
 function redrawPlot(){
   if(!el('plot')||!curve.length)return
   release=plot({values:curve,horizontal:i=>fmt(driver,price(i),true).replace(/\.00$/,''),
-    vertical:v=>fmt(out,v,true).replace(/\.00$/,''),threshold:root,compare:second?.curve})
+    vertical:v=>fmt(out,v,true).replace(/\.00$/,''),threshold:root,goal,compare:second?.curve})
 }
 function update(d:number){
   delta=Math.round(Math.max(-20,Math.min(20,d))*10)/10
@@ -227,6 +216,12 @@ function exportTest(id:string){
   if(el('slider')&&el('mathError').hidden){
     text.push(label(book,driver)+' ('+driver+') '+fmt(driver,start)+' → '+fmt(driver,price(delta)),label(book,out)+' ('+out+') '+money(baseline)+' → '+money(shock(out,delta)),saved?'Selected output matches the saved base result.':'Base result unverified.',link.length?link.join(' → '):'No path.')
   }
+  if(el('slider')&&el('mathError').hidden){
+    text.push('One input changed by '+pct(delta)+' with all others held fixed. Recalculated with ModelShock.',
+      'Target '+money(goal)+' · '+(root===null?'No crossing found in ±20%':fmt(driver,price(root))+' ('+pct(root)+')'),
+      ...book.warnings)
+    if(link.length&&new Set(curve).size===1)text.push('Formula path exists, but the sampled results were flat.')
+  }
   if(second&&el('mathError')?.hidden){
     const first=shock(out,delta),other=second.value(delta)
     text.push('Second file at '+fmt(driver,price(delta))+' · '+money(other),'Difference · '+money(Math.abs(first-other)),second.saved?'Second output matches its saved base.':'Second base result unverified.')
@@ -237,6 +232,26 @@ function exportTest(id:string){
     setTimeout(()=>{n.innerHTML=icon('copy')+'Copy results';icons()},1450)
   }).catch(()=>modal('Copy results','<pre>'+esc(text.join('\n'))+'</pre>'))
   if(!navigator.clipboard)modal('Copy results','<pre>'+esc(text.join('\n'))+'</pre>')
+}
+function editTarget(){
+  stopDemo()
+  const explain=root!==null?'The estimated crossing for '+esc(label(book,driver))+' is '+esc(fmt(driver,price(root)))+' ('+pct(root)+').':'No crossing found within ±20% of the starting input.'
+  modal('Set a target','<p>What value should '+esc(label(book,out))+' reach? The current target is '+esc(money(goal))+'. '+explain+'</p>'+
+    '<label for="goal">Target output · '+esc(out)+'</label><input id="goal" type="text" inputmode="decimal" autocomplete="off" value="'+goal+'">'+
+    '<p>Enter the value in workbook units. Use 10% or 0.1 for ten percent. The chart estimates the nearest crossing it can verify.</p><p id="goalError" role="alert"></p>'+
+    '<div class="tools"><button class="solid" id="setGoal">Set target</button><button class="line" id="zero">Reset to zero</button></div>')
+  function confirm(value:number){goal=value;panel.close();draw()}
+  click('zero',()=>confirm(0))
+  click('setGoal',()=>{
+    const raw=input('goal').value.trim().replace(/^[£€$]/,'').replaceAll('−','-')
+    const n=Number(raw.replaceAll(',','').replace(/%$/,''))/(raw.endsWith('%')?100:1)
+    if(!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?%?$/.test(raw)||!Number.isFinite(n)){
+      put('goalError','Enter a number such as 100000 or 10%.');return
+    }
+    confirm(n)
+  })
+  input('goal').onkeydown=e=>{if(e.key==='Enter')btn('setGoal').click()}
+  input('goal').select()
 }
 function choose(kind:'input'|'output'){
   stopDemo()
@@ -254,7 +269,7 @@ function choose(kind:'input'|'output'){
     }).join('')+(list.length===100?'<p>Showing 100 matches. Refine your search.</p>':list.length?'':'<p>No matching cells.</p>')
     el('options').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>b.onclick=()=>{
       delta=0
-      if(kind==='output'){out=list[i];driver=autoInput()}else driver=list[i]
+      if(kind==='output'){out=list[i];goal=0;driver=autoInput()}else driver=list[i]
       panel.close();draw()
     })
   }
@@ -294,6 +309,7 @@ function renderDiff(){
     const value=(c?:Cell)=>esc(p.kind==='result'?String(c?.value??'—'):fmtCell(c))
     return '<div class="diffrow"><span>'+esc(p.sheet+'!'+p.address)+'<small>'+esc(p.kind==='formula'&&p.before?.formula!==undefined&&p.after?.formula===undefined?'Formula replaced by value':p.kind)+'</small></span><code>'+value(p.before)+'</code>'+icon('arrow-right')+'<code>'+value(p.after)+'</code></div>'
   }).join('')+(peers.length>showCount?'<button id="more" class="line">Show more</button>':peers.length?'':'<p>All compared cells match.</p>')
+  icons()
   if(el('more'))click('more',()=>{showCount+=50;renderDiff()})
 }
 
@@ -306,7 +322,7 @@ function stopDemo(){
 function demo(){
   if(demoStep>=0){stopDemo();return}
   book=primary;peer=alternate;eng=createEngine(book);driver=ids.input;out=ids.output
-  delta=0;comparing=false;demoStep=0;notify();draw()
+  delta=0;comparing=false;goal=0;demoStep=0;notify();draw()
   const steps=[
     'At $65 per MWh, this solar farm has $293,753 left after paying its debt.',
     'Lower the power price by 10%. Cash now falls $69,239 short.',
@@ -334,7 +350,7 @@ function demo(){
 }
 function setTab(c:boolean){
   stopDemo();comparing=c;showCount=24
-  if(comparing&&book===primary&&peer===alternate){driver=ids.input;out=ids.output}
+  if(comparing&&book===primary&&peer===alternate&&out!==ids.output){driver=ids.input;out=ids.output;goal=0}
   draw()
 }
 function bind(){
@@ -352,7 +368,8 @@ function bind(){
   on('copy',()=>exportTest('copy'));on('export',()=>exportTest('export'))
   on('pickA',()=>pickFile('primary'));on('pickB',()=>pickFile('secondary'))
   on('chooseIn',()=>choose('input'));on('chooseOut',()=>choose('output'))
-  on('chartHelp',()=>{stopDemo();modal('Read the curve','<p>The horizontal axis changes '+esc(label(book,driver))+' in a range of ±20%. The vertical axis shows '+esc(label(book,out))+' after recalculation.</p><p>Drag the dot or use the slider. The horizontal zero line separates positive and negative values. A break-even price is one estimated zero inside this range.</p><p>Each test changes a single input. Other assumptions stay fixed.</p>')})
+  on('target',editTarget)
+  on('chartHelp',()=>{stopDemo();modal('Read the curve','<p>The horizontal axis changes '+esc(label(book,driver))+' in a range of ±20%. The vertical axis shows '+esc(label(book,out))+' after recalculation.</p><p>Drag the dot or use the slider. The horizontal zero line separates positive and negative values. Set a custom output target in Stress test. The chart marks the closest crossing found in this range. The line connects 41 samples. The dot recalculates at your actual input.</p><p>Each test changes a single input. Other assumptions stay fixed.</p>')})
   renderDiff()
   if(!el('slider'))return
   input('slider').oninput=e=>{stopDemo();update(Number((e.target as HTMLInputElement).value))}
@@ -399,4 +416,7 @@ input('file').onchange=e=>{const f=(e.target as HTMLInputElement).files?.[0];if(
 window.addEventListener('dragover',e=>e.preventDefault())
 window.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.files[0];if(f){pending=comparing?'secondary':'primary';panel.close();void read(f)}})
 window.addEventListener('resize',()=>{if(el('plot')){redrawPlot();update(delta)}})
+const example=new URLSearchParams(location.search).get('example')
+if(example==='compare'){comparing=true;delta=-10}
 draw()
+if(example==='demo') demo()

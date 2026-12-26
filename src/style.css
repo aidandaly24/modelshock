@@ -222,3 +222,11 @@ dialog p,.desc{font-size:14px;color:var(--mid);margin-bottom:14px;line-height:1.
  .intro .line{font-size:12px;padding:8px}
  .filters input,.filters select{font-size:16px}
 }
+
+#goal{display:block;border:1px solid #ced5dc;border-radius:9px;width:100%;font:16px var(--mono);padding:12px 14px;margin:7px 0 14px}
+#goalError{color:#a23816}
+#target{color:#bacad5;gap:5px;max-width:58%;overflow-wrap:anywhere;flex-shrink:1}
+#target:hover{color:white}
+#target b{margin:0}.rootDelta{color:#8fdbca;letter-spacing:-.1px}
+@media(max-width:1020px){.rootDelta{display:none}}
+@media(max-width:700px){#target{font-size:11px;gap:3px}#target svg{width:12px}}

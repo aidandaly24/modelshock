@@ -4,13 +4,14 @@ type Curve = {
   values:number[]
   horizontal:(pct:number)=>string
   vertical:(value:number)=>string
+  goal:number
   threshold:number|null
   compare?:number[]
 }
 
 const green='#68eac4',orange='#ff9263'
 
-export function plot({values,horizontal,vertical,threshold,compare}:Curve) {
+export function plot({values,horizontal,vertical,threshold,goal,compare}:Curve) {
   const root=el('plot')
   const w=Math.round(root.clientWidth), h=Math.round(root.clientHeight)
   if(w<120||h<90||!values.length)return
@@ -57,9 +58,11 @@ export function plot({values,horizontal,vertical,threshold,compare}:Curve) {
   if(compare)svg+=path(polyline(compare),'#ffc574',2.5,'7 5')+
     '<g id="peerPoint"><path id="spread" stroke="#ffc574" stroke-width="2"/><circle id="otherDot" r="5" stroke="#fff" stroke-width="2" fill="#ffc574"/></g>'
   if(threshold!==null){
+    const row=y(goal)
+    if(goal!==0)svg+=path('M'+left+' '+row+'H'+end,'#cbd6de',1,'4 5')
     const px=x(threshold),align=px<left+76?'start':'end'
-    svg+='<circle cx="'+px+'" cy="'+zero+'" r="4" fill="#112231" stroke="#e1e7ea" stroke-width="2"/>'
-    if(!mobile)svg+=text(px+(align==='start'?10:-10),zero-13,'Break-even',align,'#e0e8ec')
+    svg+='<circle cx="'+px+'" cy="'+row+'" r="4" fill="#112231" stroke="#e1e7ea" stroke-width="2"/>'
+    if(!mobile&&!compare)svg+=text(px+(align==='start'?10:-10),row-13,goal===0?'Break-even':'Target',align,'#e0e8ec')
   }
   svg+='<g id="point"><path id="guideLine" stroke="#cbd6de" stroke-dasharray="3 4"/><circle id="halo" r="11" opacity=".2"/><circle id="dot" r="5.8" stroke="white" stroke-width="2.4"/></g></svg>'
   root.innerHTML=svg
